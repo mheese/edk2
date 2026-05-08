@@ -16,6 +16,8 @@ Abstract:
 
 #include <PiDxe.h>
 
+#include <Library/PcdLib.h>
+
 #include "ArmGicDxe.h"
 
 STATIC
@@ -25,6 +27,16 @@ GicV3Supported (
   )
 {
   UINT32  IccSre;
+
+  // If the platform has discovered a GICv3 redistributor (e.g. via FDT/ACPI)
+  // and recorded its base via PcdGicRedistributorsBase, trust that over the
+  // CPU ID register. ID_AA64PFR0_EL1.GIC is unreliable under hypervisors that
+  // cannot advertise FEAT_GICv3 to the guest (notably HVF on Apple Silicon,
+  // where the host CPU lacks the GICv3 system register interface yet QEMU's
+  // GICv3 emulation is fully usable via trapped ICC_*_EL1 accesses).
+  if (PcdGet64 (PcdGicRedistributorsBase) != 0) {
+    return TRUE;
+  }
 
   // Ideally we would like to use the GICC IIDR Architecture version here, but
   // this does not seem to be very reliable as the implementation could easily
